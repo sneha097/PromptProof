@@ -2,12 +2,13 @@ package com.promptproof.hrassist;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class HrAssistApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(HrAssistApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(HrAssistApplication.class, args);
+    }
 }
