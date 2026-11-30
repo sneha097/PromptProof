@@ -1,4 +1,5 @@
 package com.promptproof.hrassist.exception;
+import com.promptproof.hrassist.ai.AiProviderException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -87,6 +88,19 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported file type", ex.getMessage());
     }
 
+        // ---------- 502 / 503: upstream AI provider ----------
+
+    @ExceptionHandler(AiProviderException.class)
+    public ProblemDetail handleAiProvider(AiProviderException ex) {
+        log.warn("AI provider failure: {}", ex.getMessage());
+        if (ex.isRateLimited()) {
+            return problem(HttpStatus.SERVICE_UNAVAILABLE, "AI provider rate limited",
+                    "The AI provider is rate limiting requests. Please try again shortly.");
+        }
+        return problem(HttpStatus.BAD_GATEWAY, "AI provider error",
+                "The AI provider failed to process the request");
+    }
+    
     // ---------- Fallback ----------
 
     @ExceptionHandler(Exception.class)

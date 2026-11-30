@@ -15,11 +15,14 @@
 
 ## Build order
 1. ✅ HR Assist — chat API (mock), validation, error handling, tests
-2. 🔄 HR Assist — Flyway V1 schema ✅, document upload & chunking
-3. HR Assist — choose embedding/LLM provider → migration adds `embedding vector(N)` → RAG
+2. ✅ HR Assist — Flyway V1 schema, document upload & chunking (6 policies ingested)
+3. 🔄 HR Assist — choose embedding/LLM provider → migration adds `embedding vector(N)` → RAG
 4. **Vertical slice:** PromptProof backend with 1 suite → 1 test case → run against HR Assist → 1 deterministic factual-accuracy evaluator → persisted result
 5. Remaining four evaluators + weighted scoring
 6. Baselines and regression comparison
 7. REST Assured + TestNG framework
 8. React dashboard
 9. GitHub Actions (Neon CI branch), docs, demo polish
+
+## Future experiments
+- Chunking: sentence-aligned overlap and section-heading prefixes vs current word-aligned overlap. Measure retrieval/answer quality with PromptProof before changing.
