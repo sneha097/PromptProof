@@ -1,5 +1,6 @@
 package com.promptproof.hrassist.controller;
 
+import com.promptproof.hrassist.dto.AnswerOutcome;
 import com.promptproof.hrassist.dto.ChatResponse;
 import com.promptproof.hrassist.service.ChatService;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class ChatControllerTest {
         when(chatService.answer(anyString())).thenReturn(new ChatResponse(
                 "Employees receive 24 days of annual leave.",
                 List.of(),
-                new ChatResponse.Metadata("mock", 1, 0, null, null)));
+                new ChatResponse.Metadata("mock", 1, 0, null, null, AnswerOutcome.ANSWERED)));
 
         mockMvc.perform(post(CHAT_URL)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -78,7 +79,7 @@ class ChatControllerTest {
     @Test
     void questionAtMaxLength_1000Chars_isAccepted() throws Exception {
         when(chatService.answer(anyString())).thenReturn(new ChatResponse(
-                "ok", List.of(), new ChatResponse.Metadata("mock", 0, 0, null, null)));
+                "ok", List.of(), new ChatResponse.Metadata("mock", 0, 0, null, null, AnswerOutcome.ANSWERED)));
 
         mockMvc.perform(post(CHAT_URL)
                         .contentType(MediaType.APPLICATION_JSON)

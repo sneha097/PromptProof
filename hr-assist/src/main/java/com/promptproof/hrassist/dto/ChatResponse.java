@@ -10,7 +10,9 @@ public record ChatResponse(
 
     public record Source(
             String document,
-            String excerpt
+            int chunkIndex,
+            double similarity,
+            String content
     ) {}
 
     public record Metadata(
@@ -18,6 +20,7 @@ public record ChatResponse(
             long latencyMs,
             int retrievedChunks,
             Integer promptTokens,
-            Integer completionTokens
+            Integer completionTokens,
+            AnswerOutcome outcome
     ) {}
 }
