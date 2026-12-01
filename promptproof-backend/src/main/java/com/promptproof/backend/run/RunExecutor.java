@@ -1,0 +1,82 @@
+package com.promptproof.backend.run;
+
+import com.promptproof.backend.evaluation.EvaluationService;
+import com.promptproof.backend.evaluation.Evaluator;
+import com.promptproof.backend.hrassist.ChatReply;
+import com.promptproof.backend.hrassist.HrAssistClient;
+import com.promptproof.backend.hrassist.HrAssistException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Executes one run on the worker thread: ask, evaluate, store, for each case. No transaction spans an HTTP call. */
+@Component
+public class RunExecutor {
+
+    private static final Logger log = LoggerFactory.getLogger(RunExecutor.class);
+
+    private final RunStore runStore;
+    private final HrAssistClient hrAssistClient;
+    private final EvaluationService evaluationService;
+    private final RunProperties properties;
+
+    public RunExecutor(RunStore runStore, HrAssistClient hrAssistClient,
+                       EvaluationService evaluationService, RunProperties properties) {
+        this.runStore = runStore;
+        this.hrAssistClient = hrAssistClient;
+        this.evaluationService = evaluationService;
+        this.properties = properties;
+    }
+
+    public void execute(UUID runId) {
+        try {
+            List<CasePlan> plan = runStore.startRun(runId);
+            log.info("Run {} started with {} cases", runId, plan.size());
+            for (int i = 0; i < plan.size(); i++) {
+                if (i > 0) {
+                    pause();
+                }
+                runStore.saveResult(runId, runCase(runId, plan.get(i)));
+            }
+            runStore.completeRun(runId);
+            log.info("Run {} completed", runId);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            runStore.failRun(runId, "Run was interrupted because the service is shutting down");
+        } catch (Exception e) {
+            log.error("Run {} failed", runId, e);
+            runStore.failRun(runId, "Run failed: " + e.getMessage());
+        }
+    }
+
+    private EvalResult runCase(UUID runId, CasePlan plan) {
+        long started = System.nanoTime();
+        try {
+            ChatReply reply = hrAssistClient.ask(plan.question());
+            long latencyMs = elapsedMs(started);
+            List<CheckRecord> checks = evaluationService
+                    .evaluate(new Evaluator.Input(plan.expectedOutcome(), plan.expectedFacts(), reply.outcome(), reply.answer()))
+                    .stream()
+                    .map(check -> new CheckRecord(check.evaluator(), check.passed(), check.score(), check.reason()))
+                    .toList();
+            return EvalResult.evaluated(runId, plan, reply, latencyMs, checks);
+        } catch (HrAssistException e) {
+            log.warn("Case {} could not be executed: {}", plan.caseKey(), e.getMessage());
+            return EvalResult.error(runId, plan, elapsedMs(started), e.getMessage());
+        }
+    }
+
+    private void pause() throws InterruptedException {
+        long millis = properties.delayBetweenCases().toMillis();
+        if (millis > 0) {
+            Thread.sleep(millis);
+        }
+    }
+
+    private static long elapsedMs(long startedNanos) {
+        return (System.nanoTime() - startedNanos) / 1_000_000;
+    }
+}
