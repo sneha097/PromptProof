@@ -12,11 +12,17 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.UUID;
 
-/** Executes one run on the worker thread: ask, evaluate, store, for each case. No transaction spans an HTTP call. */
+/**
+ * Executes one run on the worker thread: ask, evaluate, store, for each case. No transaction spans an HTTP call.
+ * Stops early when HR Assist keeps failing, instead of spending minutes collecting identical errors.
+ */
 @Component
 public class RunExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(RunExecutor.class);
+
+    /** After this many ERROR results in a row, the target is treated as unavailable and the run stops. */
+    static final int MAX_CONSECUTIVE_ERRORS = 3;
 
     private final RunStore runStore;
     private final HrAssistClient hrAssistClient;
@@ -35,12 +41,27 @@ public class RunExecutor {
         try {
             List<CasePlan> plan = runStore.startRun(runId);
             log.info("Run {} started with {} cases", runId, plan.size());
+
+            int consecutiveErrors = 0;
             for (int i = 0; i < plan.size(); i++) {
                 if (i > 0) {
                     pause();
                 }
-                runStore.saveResult(runId, runCase(runId, plan.get(i)));
+                EvalResult result = runCase(runId, plan.get(i));
+                runStore.saveResult(runId, result);
+
+                // Any answered case (passed or failed) proves the target is reachable, so the counter resets.
+                consecutiveErrors = result.getStatus() == ResultStatus.ERROR ? consecutiveErrors + 1 : 0;
+                if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+                    String message = "Stopped early after " + consecutiveErrors
+                            + " consecutive errors: HR Assist or its AI provider looks unavailable. Last error: "
+                            + result.getErrorMessage();
+                    log.warn("Run {} {}", runId, message);
+                    runStore.failRun(runId, message);
+                    return;
+                }
             }
+
             runStore.completeRun(runId);
             log.info("Run {} completed", runId);
         } catch (InterruptedException e) {
