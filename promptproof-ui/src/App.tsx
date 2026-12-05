@@ -6,6 +6,7 @@ import Layout from "./components/Layout";
 const OverviewPage = lazy(() => import("./pages/OverviewPage"));
 const RunDetailPage = lazy(() => import("./pages/RunDetailPage"));
 const AssistantPage = lazy(() => import("./pages/AssistantPage"));
+const ComparePage = lazy(() => import("./pages/ComparePage"));
 function NotFound() {
   return (
     <div className="space-y-2">
@@ -28,8 +29,10 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<OverviewPage />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
+                    <Route path="runs/:runId/compare" element={<ComparePage />} />
           <Route path="assistant" element={<AssistantPage />} />
           <Route path="*" element={<NotFound />} />
+          
         </Route>
       </Routes>
     </Suspense>

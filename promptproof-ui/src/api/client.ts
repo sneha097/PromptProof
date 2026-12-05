@@ -1,5 +1,6 @@
 import type {
   ChatResponse,
+  Comparison,
   Feedback,
   FeedbackRequest,
   ProblemDetail,
@@ -64,6 +65,11 @@ export const api = {
   listRuns: () => request<Run[]>(PROMPTPROOF, "/api/v1/runs"),
   getRun: (runId: string) => request<Run>(PROMPTPROOF, `/api/v1/runs/${runId}`),
   getResults: (runId: string) => request<Result[]>(PROMPTPROOF, `/api/v1/runs/${runId}/results`),
+    compareRuns: (runId: string, baselineId?: string) =>
+    request<Comparison>(
+      PROMPTPROOF,
+      `/api/v1/runs/${runId}/comparison${baselineId ? `?baseline=${encodeURIComponent(baselineId)}` : ""}`,
+    ),
   startRun: (body: StartRunRequest) =>
     request<Run>(PROMPTPROOF, "/api/v1/runs", { method: "POST", body: JSON.stringify(body) }),
   sendFeedback: (body: FeedbackRequest) =>

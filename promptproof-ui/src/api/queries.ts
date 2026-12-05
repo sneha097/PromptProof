@@ -84,3 +84,13 @@ export function useHealth(url: string) {
     retry: false,
   });
 }
+
+
+/** A comparison only changes if runs change, so it is cached by (run, baseline) and never polled. */
+export function useComparison(runId: string, baselineId: string | undefined) {
+  return useQuery({
+    queryKey: ["runs", runId, "comparison", baselineId ?? "previous"] as const,
+    queryFn: () => api.compareRuns(runId, baselineId),
+    retry: false,
+  });
+}

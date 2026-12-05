@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, LoaderCircle, TriangleAlert } from "lucide-react";
+import { ArrowLeft, LoaderCircle, TriangleAlert ,GitCompare } from "lucide-react";
 import { isActive, useRun, useRunResults } from "../api/queries";
 import type { CaseCategory, Result, ResultStatus } from "../api/types";
 import KpiCard from "../components/KpiCard";
@@ -86,9 +86,18 @@ export default function RunDetailPage() {
       </Link>
 
       <header className="space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold tracking-tight">{runName(run)}</h1>
           <StatusBadge status={run.status} />
+          {!live && (
+            <Link
+              to={`/runs/${run.id}/compare`}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:border-accent/50 hover:text-ink"
+            >
+              <GitCompare className="size-3.5" />
+              Compare with previous
+            </Link>
+          )}
         </div>
         <p className="text-sm text-muted">
           {run.suiteName} · dataset v{run.datasetVersion} · target <span className="font-mono">{run.targetUrl}</span> ·

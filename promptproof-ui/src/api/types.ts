@@ -142,3 +142,39 @@ export interface Feedback {
   status: "NEW" | "CONVERTED" | "DISMISSED";
   createdAt: string;
 }
+
+
+// ---------- Run comparison ----------
+
+export type ChangeType =
+  | "REGRESSION"
+  | "FIX"
+  | "STILL_FAILING"
+  | "STILL_PASSING"
+  | "INCONCLUSIVE"
+  | "ADDED"
+  | "REMOVED";
+
+export type Verdict = "REGRESSED" | "IMPROVED" | "UNCHANGED";
+
+export interface CaseDiff {
+  caseKey: string;
+  category: CaseCategory;
+  question: string;
+  baselineStatus: ResultStatus | null;
+  currentStatus: ResultStatus | null;
+  baselineScore: number | null;
+  currentScore: number | null;
+  change: ChangeType;
+  currentReason: string | null;
+}
+
+export interface Comparison {
+  baseline: Run;
+  current: Run;
+  datasetChanged: boolean;
+  passRateDelta: number | null;
+  verdict: Verdict;
+  counts: Record<ChangeType, number>;
+  cases: CaseDiff[];
+}
