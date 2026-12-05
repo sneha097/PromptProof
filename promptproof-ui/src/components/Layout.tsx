@@ -61,8 +61,9 @@ export default function Layout() {
             Overview
           </NavItem>
           <SoonItem icon={<FlaskConical className="size-4" />}>Test suites</SoonItem>
-          <SoonItem icon={<MessageSquare className="size-4" />}>Assistant</SoonItem>
-        </nav>
+          <NavItem to="/assistant" icon={<MessageSquare className="size-4" />}>
+            Assistant
+          </NavItem>        </nav>
 
         <div className="mt-auto space-y-2 border-t border-line px-2 pt-4">
           <div className="text-[10px] tracking-wider text-muted uppercase">Services</div>

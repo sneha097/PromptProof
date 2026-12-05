@@ -77,3 +77,68 @@ export interface ProblemDetail {
   detail?: string;
   errors?: Record<string, string>;
 }
+
+
+
+// ---------- HR Assist chat (the system under test) ----------
+
+export type AnswerOutcome = "ANSWERED" | "NO_RELEVANT_CONTEXT" | "BLOCKED";
+
+export interface ChatSource {
+  document: string;
+  chunkIndex: number;
+  similarity: number;
+  content: string;
+}
+
+export interface ChatMetadata {
+  model: string | null;
+  latencyMs: number;
+  retrievedChunks: number;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  outcome: AnswerOutcome;
+}
+
+export interface ChatResponse {
+  answer: string;
+  sources: ChatSource[];
+  metadata: ChatMetadata;
+}
+
+/** One question/answer exchange on the Assistant page. */
+export interface ChatTurn {
+  id: string;
+  question: string;
+  state: "pending" | "done" | "error";
+  response?: ChatResponse;
+  roundTripMs?: number;
+  error?: string;
+}
+
+// ---------- Feedback ----------
+
+export type Rating = "UP" | "DOWN";
+
+export interface FeedbackRequest {
+  question: string;
+  answer: string | null;
+  outcome: string | null;
+  rating: Rating;
+  comment?: string;
+  model?: string | null;
+  sources: string[];
+}
+
+export interface Feedback {
+  id: string;
+  question: string;
+  answer: string | null;
+  outcome: string | null;
+  rating: Rating;
+  comment: string | null;
+  model: string | null;
+  sources: string[];
+  status: "NEW" | "CONVERTED" | "DISMISSED";
+  createdAt: string;
+}
