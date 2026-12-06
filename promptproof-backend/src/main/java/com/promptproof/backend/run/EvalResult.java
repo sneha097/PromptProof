@@ -110,8 +110,10 @@ public class EvalResult {
     /** HR Assist answered; the checks decide PASSED or FAILED. */
     public static EvalResult evaluated(UUID runId, CasePlan plan, ChatReply reply, long latencyMs, List<CheckRecord> checks) {
         EvalResult result = new EvalResult(runId, plan);
-        result.status = checks.stream().allMatch(CheckRecord::isPassed) ? ResultStatus.PASSED : ResultStatus.FAILED;
-        double average = checks.stream().mapToDouble(CheckRecord::getScore).average().orElse(0.0);
+              // Advisory checks (the LLM judge, until calibrated) are stored and shown but never decide the verdict.
+        List<CheckRecord> deciding = checks.stream().filter(check -> !check.isAdvisory()).toList();
+        result.status = deciding.stream().allMatch(CheckRecord::isPassed) ? ResultStatus.PASSED : ResultStatus.FAILED;
+        double average = deciding.stream().mapToDouble(CheckRecord::getScore).average().orElse(0.0);
         result.score = Math.round(average * 10_000) / 10_000.0;
         result.actualOutcome = reply.outcome();
         result.answer = reply.answer();

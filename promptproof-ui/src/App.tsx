@@ -5,8 +5,10 @@ import Layout from "./components/Layout";
 // Each page becomes its own chunk, downloaded only when that route is visited.
 const OverviewPage = lazy(() => import("./pages/OverviewPage"));
 const RunDetailPage = lazy(() => import("./pages/RunDetailPage"));
-const AssistantPage = lazy(() => import("./pages/AssistantPage"));
 const ComparePage = lazy(() => import("./pages/ComparePage"));
+const AssistantPage = lazy(() => import("./pages/AssistantPage"));
+const JudgePage = lazy(() => import("./pages/JudgePage"));
+
 function NotFound() {
   return (
     <div className="space-y-2">
@@ -29,10 +31,10 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<OverviewPage />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
-                    <Route path="runs/:runId/compare" element={<ComparePage />} />
+          <Route path="runs/:runId/compare" element={<ComparePage />} />
           <Route path="assistant" element={<AssistantPage />} />
+          <Route path="judge" element={<JudgePage />} />
           <Route path="*" element={<NotFound />} />
-          
         </Route>
       </Routes>
     </Suspense>

@@ -56,8 +56,8 @@ public class RunStore {
         run.start();
         return caseRepository.findBySuiteIdOrderByCaseKeyAsc(suite.getId()).stream()
                 .filter(TestCase::isEnabled)
-                .map(c -> new CasePlan(c.getId(), c.getCaseKey(), c.getCategory(), c.getQuestion(),
-                        c.getExpectedOutcome(), List.copyOf(c.getExpectedFacts())))
+                                .map(c -> new CasePlan(c.getId(), c.getCaseKey(), c.getCategory(), c.getQuestion(),
+                        c.getExpectedAnswer(), c.getExpectedOutcome(), List.copyOf(c.getExpectedFacts())))
                 .toList();
     }
 

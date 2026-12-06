@@ -55,9 +55,15 @@ public final class RunDtos {
         }
     }
 
-    public record CheckResponse(String evaluator, boolean passed, double score, String reason) {
+       public record CheckResponse(String evaluator, boolean passed, double score, String reason, boolean advisory) {
+
+        public CheckResponse(String evaluator, boolean passed, double score, String reason) {
+            this(evaluator, passed, score, reason, false);
+        }
+
         static CheckResponse from(CheckRecord check) {
-            return new CheckResponse(check.getEvaluator(), check.isPassed(), check.getScore(), check.getReason());
+            return new CheckResponse(check.getEvaluator(), check.isPassed(), check.getScore(), check.getReason(),
+                    check.isAdvisory());
         }
     }
 

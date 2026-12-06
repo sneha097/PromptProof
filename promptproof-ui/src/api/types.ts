@@ -46,6 +46,7 @@ export interface Check {
   passed: boolean;
   score: number;
   reason: string;
+    advisory: boolean;
 }
 
 export interface Result {
@@ -177,4 +178,61 @@ export interface Comparison {
   verdict: Verdict;
   counts: Record<ChangeType, number>;
   cases: CaseDiff[];
+}
+
+
+
+// ---------- LLM judge ----------
+
+export type JudgeLabel = "CORRECT" | "PARTIALLY_CORRECT" | "INCORRECT";
+
+export interface CalibrationSummary {
+  id: string;
+  passFailAgreement: number | null;
+  exactAgreement: number | null;
+  gradedItems: number;
+  totalItems: number;
+  trusted: boolean;
+  createdAt: string;
+}
+
+export interface JudgeStatus {
+  configured: boolean;
+  model: string;
+  promptVersion: string;
+  decisiveRequested: boolean;
+  decisive: boolean;
+  minAgreement: number;
+  latestCalibration: CalibrationSummary | null;
+}
+
+export interface CalibrationItem {
+  key: string;
+  question: string;
+  referenceAnswer: string;
+  assistantAnswer: string;
+  humanLabel: JudgeLabel;
+  judgeLabel: JudgeLabel | null;
+  judgeScore: number | null;
+  reasoning: string | null;
+  error: string | null;
+  exactMatch: boolean;
+  passFailMatch: boolean;
+}
+
+export interface Calibration {
+  id: string;
+  judgeModel: string;
+  promptVersion: string;
+  totalItems: number;
+  gradedItems: number;
+  exactAgreement: number | null;
+  passFailAgreement: number | null;
+  falsePasses: number;
+  falseFails: number;
+  minAgreement: number;
+  trusted: boolean;
+  confusion: Record<string, Record<string, number>>;
+  items: CalibrationItem[];
+  createdAt: string;
 }

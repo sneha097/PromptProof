@@ -94,3 +94,11 @@ export function useComparison(runId: string, baselineId: string | undefined) {
     retry: false,
   });
 }
+
+export function useJudgeStatus() {
+  return useQuery({ queryKey: ["judge", "status"] as const, queryFn: () => api.judgeStatus() });
+}
+
+export function useCalibrations() {
+  return useQuery({ queryKey: ["judge", "calibrations"] as const, queryFn: () => api.listCalibrations() });
+}

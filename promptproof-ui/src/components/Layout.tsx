@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
-import { Activity, FlaskConical, LayoutDashboard, MessageSquare } from "lucide-react";
+import { Activity, FlaskConical, LayoutDashboard, MessageSquare, Scale } from "lucide-react";
 import { useHealth } from "../api/queries";
 
 function HealthDot({ label, url }: { label: string; url: string }) {
@@ -63,7 +63,10 @@ export default function Layout() {
           <SoonItem icon={<FlaskConical className="size-4" />}>Test suites</SoonItem>
           <NavItem to="/assistant" icon={<MessageSquare className="size-4" />}>
             Assistant
-          </NavItem>        </nav>
+          </NavItem>   
+                    <NavItem to="/judge" icon={<Scale className="size-4" />}>
+            Judge
+          </NavItem>     </nav>
 
         <div className="mt-auto space-y-2 border-t border-line px-2 pt-4">
           <div className="text-[10px] tracking-wider text-muted uppercase">Services</div>

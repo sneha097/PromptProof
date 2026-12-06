@@ -7,8 +7,8 @@ import { formatMs, prettyEnum } from "../lib/format";
 const EVALUATOR_NAMES: Record<string, string> = {
   outcome_match: "Outcome match",
   factual_accuracy: "Factual accuracy",
+  llm_judge: "LLM judge",
 };
-
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -107,8 +107,17 @@ export default function ResultDetail({ result, onClose }: { result: Result; onCl
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{EVALUATOR_NAMES[check.evaluator] ?? prettyEnum(check.evaluator)}</span>
-                      <span className="font-mono text-xs text-muted">{check.score.toFixed(2)}</span>
+                      <span className="flex items-center gap-2 font-medium">
+                        {EVALUATOR_NAMES[check.evaluator] ?? prettyEnum(check.evaluator)}
+                        {check.advisory && (
+                          <span
+                            className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-normal tracking-wide text-accent uppercase"
+                            title="Shown for information; does not decide pass or fail until the judge is calibrated"
+                          >
+                            advisory
+                          </span>
+                        )}
+                      </span>                      <span className="font-mono text-xs text-muted">{check.score.toFixed(2)}</span>
                     </div>
                     <p className="mt-1 text-xs text-muted">{check.reason}</p>
                   </div>

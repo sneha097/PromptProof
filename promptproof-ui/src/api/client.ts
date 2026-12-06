@@ -8,6 +8,8 @@ import type {
   Run,
   StartRunRequest,
   Suite,
+  Calibration,
+  JudgeStatus,
 } from "./types";
 
 /** Every failed call becomes an ApiError carrying the backend's ProblemDetail message. */
@@ -75,7 +77,8 @@ export const api = {
   sendFeedback: (body: FeedbackRequest) =>
     request<Feedback>(PROMPTPROOF, "/api/v1/feedback", { method: "POST", body: JSON.stringify(body) }),
   listFeedback: () => request<Feedback[]>(PROMPTPROOF, "/api/v1/feedback"),
-
+  judgeStatus: () => request<JudgeStatus>(PROMPTPROOF, "/api/v1/judge/status"),
+  listCalibrations: () => request<Calibration[]>(PROMPTPROOF, "/api/v1/judge/calibrations"),
   // HR Assist, through the Vite proxy
   ask: (question: string) =>
     request<ChatResponse>(HR_ASSIST, "/hr-assist/api/v1/chat", {

@@ -78,10 +78,11 @@ public class RunExecutor {
         try {
             ChatReply reply = hrAssistClient.ask(plan.question());
             long latencyMs = elapsedMs(started);
-            List<CheckRecord> checks = evaluationService
-                    .evaluate(new Evaluator.Input(plan.expectedOutcome(), plan.expectedFacts(), reply.outcome(), reply.answer()))
-                    .stream()
-                    .map(check -> new CheckRecord(check.evaluator(), check.passed(), check.score(), check.reason()))
+            Evaluator.Input input = new Evaluator.Input(plan.question(), plan.expectedAnswer(), plan.expectedOutcome(),
+                    plan.expectedFacts(), reply.outcome(), reply.answer());
+            List<CheckRecord> checks = evaluationService.evaluate(input).stream()
+                    .map(check -> new CheckRecord(check.evaluator(), check.passed(), check.score(), check.reason(),
+                            check.advisory()))
                     .toList();
             return EvalResult.evaluated(runId, plan, reply, latencyMs, checks);
         } catch (HrAssistException e) {
