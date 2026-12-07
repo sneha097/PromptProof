@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "RFC 9457 Problem Detail",
+  "description": "'type' is optional per RFC 9457: when absent it means 'about:blank', and Spring omits it in that case.",
+  "type": "object",
+  "required": ["title", "status", "detail", "instance"],
+  "properties": {
+    "type": { "type": "string" },
+    "title": { "type": "string", "minLength": 1 },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "detail": { "type": "string", "minLength": 1 },
+    "instance": { "type": "string", "pattern": "^/api/" },
+    "errors": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

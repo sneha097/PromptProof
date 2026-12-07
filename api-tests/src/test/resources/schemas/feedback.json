@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Feedback",
+  "type": "object",
+  "required": ["id", "question", "rating", "status", "sources", "createdAt"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[0-9a-f-]{36}$" },
+    "question": { "type": "string", "minLength": 1 },
+    "answer": { "type": ["string", "null"] },
+    "outcome": { "type": ["string", "null"] },
+    "rating": { "enum": ["UP", "DOWN"] },
+    "comment": { "type": ["string", "null"] },
+    "model": { "type": ["string", "null"] },
+    "sources": { "type": "array", "items": { "type": "string" } },
+    "status": { "enum": ["NEW", "CONVERTED", "DISMISSED"] },
+    "convertedCaseId": { "type": ["string", "null"] },
+    "reviewedAt": { "type": ["string", "null"] },
+    "createdAt": { "type": "string" }
+  }
+}
