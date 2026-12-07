@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { Run, StartRunRequest } from "./types";
-
+import type { ConvertFeedbackRequest, Run, StartRunRequest } from "./types";
 export const queryKeys = {
   suites: ["suites"] as const,
   runs: ["runs"] as const,
@@ -101,4 +100,31 @@ export function useJudgeStatus() {
 
 export function useCalibrations() {
   return useQuery({ queryKey: ["judge", "calibrations"] as const, queryFn: () => api.listCalibrations() });
+}
+
+export function useCases(suiteId: string | undefined) {
+  return useQuery({
+    queryKey: ["suites", suiteId ?? "none", "cases"] as const,
+    queryFn: () => api.listCases(suiteId as string),
+    enabled: suiteId !== undefined,
+  });
+}
+
+export function useFeedback() {
+  return useQuery({ queryKey: ["feedback"] as const, queryFn: () => api.listFeedback() });
+}
+
+/** Review actions refresh the queue AND the suites (a conversion adds a case and bumps the dataset version). */
+export function useReviewFeedback() {
+  const queryClient = useQueryClient();
+  const onSuccess = () => {
+    void queryClient.invalidateQueries({ queryKey: ["feedback"] });
+    void queryClient.invalidateQueries({ queryKey: ["suites"] });
+  };
+  const dismiss = useMutation({ mutationFn: (id: string) => api.dismissFeedback(id), onSuccess });
+  const convert = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: ConvertFeedbackRequest }) => api.convertFeedback(id, body),
+    onSuccess,
+  });
+  return { dismiss, convert };
 }

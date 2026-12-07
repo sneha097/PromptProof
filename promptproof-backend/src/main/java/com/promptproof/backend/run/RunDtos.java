@@ -39,9 +39,25 @@ public final class RunDtos {
             String errorMessage,
             Instant createdAt,
             Instant startedAt,
-            Instant finishedAt,
-            Long durationMs
+                        Instant finishedAt,
+            Long durationMs,
+            boolean incident
     ) {
+        /** Without an explicit incident flag: derived from status and counts. */
+        public RunResponse(UUID id, UUID suiteId, String suiteName, int datasetVersion, String label, String targetUrl,
+                           RunStatus status, int totalCases, int completedCases, int passedCases, int failedCases,
+                           int errorCases, Double passRate, String errorMessage, Instant createdAt, Instant startedAt,
+                           Instant finishedAt, Long durationMs) {
+            this(id, suiteId, suiteName, datasetVersion, label, targetUrl, status, totalCases, completedCases,
+                    passedCases, failedCases, errorCases, passRate, errorMessage, createdAt, startedAt, finishedAt,
+                    durationMs, isIncident(status, completedCases, errorCases));
+        }
+
+        /** A run says nothing about quality if it failed outright or most of its cases could not be executed. */
+        static boolean isIncident(RunStatus status, int completedCases, int errorCases) {
+            return status == RunStatus.FAILED || (completedCases > 0 && errorCases * 2 > completedCases);
+        }
+
         static RunResponse from(EvalRun run) {
             int done = run.getCompletedCases();
             Double passRate = done == 0 ? null : Math.round(run.getPassedCases() * 1000.0 / done) / 10.0;

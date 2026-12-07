@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
-import { Activity, FlaskConical, LayoutDashboard, MessageSquare, Scale } from "lucide-react";
-import { useHealth } from "../api/queries";
+import { Activity, FlaskConical, Inbox, LayoutDashboard, MessageSquare, Scale } from "lucide-react";
+import { useFeedback, useHealth } from "../api/queries";
 
 function HealthDot({ label, url }: { label: string; url: string }) {
   const { data, isPending } = useHealth(url);
@@ -16,7 +16,7 @@ function HealthDot({ label, url }: { label: string; url: string }) {
   );
 }
 
-function NavItem({ to, icon, children }: { to: string; icon: ReactNode; children: ReactNode }) {
+function NavItem({ to, icon, children, badge }: { to: string; icon: ReactNode; children: ReactNode; badge?: number }) {
   return (
     <NavLink
       to={to}
@@ -27,22 +27,18 @@ function NavItem({ to, icon, children }: { to: string; icon: ReactNode; children
       }
     >
       {icon}
-      <span>{children}</span>
+      <span className="flex-1">{children}</span>
+      {badge !== undefined && badge > 0 && (
+        <span className="rounded-full bg-fail/20 px-1.5 py-0.5 font-mono text-[10px] text-fail">{badge}</span>
+      )}
     </NavLink>
   );
 }
 
-function SoonItem({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted/50">
-      {icon}
-      <span className="flex-1">{children}</span>
-      <span className="rounded bg-panel-2 px-1.5 py-0.5 text-[10px] tracking-wide uppercase">soon</span>
-    </div>
-  );
-}
-
 export default function Layout() {
+  const feedback = useFeedback();
+  const toReview = feedback.data?.filter((item) => item.status === "NEW" && item.rating === "DOWN").length ?? 0;
+
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-panel/60 px-4 py-5 md:flex">
@@ -56,17 +52,28 @@ export default function Layout() {
           </div>
         </div>
 
+        <div className="mb-2 px-3 text-[10px] tracking-wider text-muted uppercase">Quality</div>
         <nav className="flex flex-col gap-1">
           <NavItem to="/" icon={<LayoutDashboard className="size-4" />}>
             Overview
           </NavItem>
-          <SoonItem icon={<FlaskConical className="size-4" />}>Test suites</SoonItem>
-          <NavItem to="/assistant" icon={<MessageSquare className="size-4" />}>
-            Assistant
-          </NavItem>   
-                    <NavItem to="/judge" icon={<Scale className="size-4" />}>
+          <NavItem to="/suites" icon={<FlaskConical className="size-4" />}>
+            Test suites
+          </NavItem>
+          <NavItem to="/review" icon={<Inbox className="size-4" />} badge={toReview}>
+            Review queue
+          </NavItem>
+          <NavItem to="/judge" icon={<Scale className="size-4" />}>
             Judge
-          </NavItem>     </nav>
+          </NavItem>
+        </nav>
+
+        <div className="mt-6 mb-2 px-3 text-[10px] tracking-wider text-muted uppercase">System under test</div>
+        <nav className="flex flex-col gap-1">
+          <NavItem to="/assistant" icon={<MessageSquare className="size-4" />}>
+            HR Assist
+          </NavItem>
+        </nav>
 
         <div className="mt-auto space-y-2 border-t border-line px-2 pt-4">
           <div className="text-[10px] tracking-wider text-muted uppercase">Services</div>

@@ -37,8 +37,7 @@ function ChartTooltip({ active, payload }: ChartTooltipProps) {
 export default function PassRateChart({ runs }: { runs: Run[] }) {
   // API returns newest first; the chart reads left (oldest) to right (newest).
   const data: Point[] = runs
-    .filter((run) => run.status === "COMPLETED" && run.passRate != null)
-    .slice()
+    .filter((run) => run.status === "COMPLETED" && run.passRate != null && !run.incident)    .slice()
     .reverse()
     .map((run, index) => ({
       idx: `#${index + 1}`,

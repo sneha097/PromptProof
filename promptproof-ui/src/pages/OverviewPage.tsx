@@ -16,8 +16,9 @@ export default function OverviewPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const runs = runsQuery.data ?? [];
-  const completed = runs.filter((run) => run.status === "COMPLETED");
-  const latest = completed[0];
+  // Incidents (outages, quota errors) say nothing about quality, so they never set the "latest" numbers.
+  const completed = runs.filter((run) => run.status === "COMPLETED" && !run.incident);
+    const latest = completed[0];
   const previous = completed[1];
   const delta =
     latest?.passRate != null && previous?.passRate != null ? latest.passRate - previous.passRate : null;
@@ -141,8 +142,18 @@ export default function OverviewPage() {
                       <div className="font-medium">{runName(run)}</div>
                       <div className="text-xs text-muted">{run.suiteName}</div>
                     </td>
-                    <td className="px-5 py-3">
-                      <StatusBadge status={run.status} />
+                                        <td className="px-5 py-3">
+                      <span className="inline-flex items-center gap-1.5">
+                        <StatusBadge status={run.status} />
+                        {run.incident && (
+                          <span
+                            className="rounded-full bg-error/15 px-2 py-0.5 text-[11px] text-error ring-1 ring-error/30 ring-inset"
+                            title="Most cases could not be executed. Excluded from quality trends."
+                          >
+                            incident
+                          </span>
+                        )}
+                      </span>
                     </td>
                     <td className="px-5 py-3">
                       {run.passRate == null ? (

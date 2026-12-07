@@ -1,5 +1,6 @@
 package com.promptproof.backend.feedback;
 
+import com.promptproof.backend.feedback.FeedbackDtos.ConvertRequest;
 import com.promptproof.backend.feedback.FeedbackDtos.FeedbackRequest;
 import com.promptproof.backend.feedback.FeedbackDtos.FeedbackResponse;
 import jakarta.validation.Valid;
@@ -42,5 +43,17 @@ public class FeedbackController {
     @GetMapping("/{id}")
     public FeedbackResponse get(@PathVariable UUID id) {
         return feedbackService.get(id);
+    }
+
+    /** Review action: becomes a regression test case. */
+    @PostMapping("/{id}/convert")
+    public FeedbackResponse convert(@PathVariable UUID id, @Valid @RequestBody ConvertRequest request) {
+        return feedbackService.convert(id, request);
+    }
+
+    /** Review action: no test needed. */
+    @PostMapping("/{id}/dismiss")
+    public FeedbackResponse dismiss(@PathVariable UUID id) {
+        return feedbackService.dismiss(id);
     }
 }

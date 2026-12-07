@@ -1,5 +1,7 @@
 package com.promptproof.backend.feedback;
 
+import com.promptproof.backend.suite.SuiteDtos.CaseRequest;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -31,6 +33,15 @@ public final class FeedbackDtos {
             List<@NotBlank @Size(max = 300) String> sources
     ) {}
 
+    /** Turn a feedback item into a regression test case in the given suite. */
+    public record ConvertRequest(
+            @NotNull(message = "suiteId is required")
+            UUID suiteId,
+            @NotNull(message = "testCase is required")
+            @Valid
+            CaseRequest testCase
+    ) {}
+
     public record FeedbackResponse(
             UUID id,
             String question,
@@ -41,12 +52,22 @@ public final class FeedbackDtos {
             String model,
             List<String> sources,
             FeedbackStatus status,
-            Instant createdAt
+            Instant createdAt,
+            UUID convertedCaseId,
+            Instant reviewedAt
     ) {
+        /** For callers that do not track review details (e.g. older tests). */
+        public FeedbackResponse(UUID id, String question, String answer, String outcome, Rating rating,
+                                String comment, String model, List<String> sources, FeedbackStatus status,
+                                Instant createdAt) {
+            this(id, question, answer, outcome, rating, comment, model, sources, status, createdAt, null, null);
+        }
+
         static FeedbackResponse from(Feedback feedback) {
             return new FeedbackResponse(feedback.getId(), feedback.getQuestion(), feedback.getAnswer(),
                     feedback.getOutcome(), feedback.getRating(), feedback.getComment(), feedback.getModel(),
-                    feedback.getSources(), feedback.getStatus(), feedback.getCreatedAt());
+                    feedback.getSources(), feedback.getStatus(), feedback.getCreatedAt(),
+                    feedback.getConvertedCaseId(), feedback.getReviewedAt());
         }
     }
 }

@@ -1,15 +1,17 @@
 import type {
+  Calibration,
   ChatResponse,
   Comparison,
+  ConvertFeedbackRequest,
   Feedback,
   FeedbackRequest,
+  JudgeStatus,
   ProblemDetail,
   Result,
   Run,
   StartRunRequest,
   Suite,
-  Calibration,
-  JudgeStatus,
+  TestCase,
 } from "./types";
 
 /** Every failed call becomes an ApiError carrying the backend's ProblemDetail message. */
@@ -62,31 +64,42 @@ async function request<T>(service: string, path: string, init: RequestInit = {})
 }
 
 export const api = {
-  // PromptProof
+  // ---- Suites and test cases ----
   listSuites: () => request<Suite[]>(PROMPTPROOF, "/api/v1/suites"),
+  listCases: (suiteId: string) => request<TestCase[]>(PROMPTPROOF, `/api/v1/suites/${suiteId}/cases`),
+
+  // ---- Runs ----
   listRuns: () => request<Run[]>(PROMPTPROOF, "/api/v1/runs"),
   getRun: (runId: string) => request<Run>(PROMPTPROOF, `/api/v1/runs/${runId}`),
   getResults: (runId: string) => request<Result[]>(PROMPTPROOF, `/api/v1/runs/${runId}/results`),
-    compareRuns: (runId: string, baselineId?: string) =>
+  compareRuns: (runId: string, baselineId?: string) =>
     request<Comparison>(
       PROMPTPROOF,
       `/api/v1/runs/${runId}/comparison${baselineId ? `?baseline=${encodeURIComponent(baselineId)}` : ""}`,
     ),
   startRun: (body: StartRunRequest) =>
     request<Run>(PROMPTPROOF, "/api/v1/runs", { method: "POST", body: JSON.stringify(body) }),
+
+  // ---- Feedback and review queue ----
   sendFeedback: (body: FeedbackRequest) =>
     request<Feedback>(PROMPTPROOF, "/api/v1/feedback", { method: "POST", body: JSON.stringify(body) }),
   listFeedback: () => request<Feedback[]>(PROMPTPROOF, "/api/v1/feedback"),
+  dismissFeedback: (id: string) =>
+    request<Feedback>(PROMPTPROOF, `/api/v1/feedback/${id}/dismiss`, { method: "POST" }),
+  convertFeedback: (id: string, body: ConvertFeedbackRequest) =>
+    request<Feedback>(PROMPTPROOF, `/api/v1/feedback/${id}/convert`, { method: "POST", body: JSON.stringify(body) }),
+
+  // ---- LLM judge ----
   judgeStatus: () => request<JudgeStatus>(PROMPTPROOF, "/api/v1/judge/status"),
   listCalibrations: () => request<Calibration[]>(PROMPTPROOF, "/api/v1/judge/calibrations"),
-  // HR Assist, through the Vite proxy
+
+  // ---- HR Assist (the system under test), through the Vite proxy ----
   ask: (question: string) =>
     request<ChatResponse>(HR_ASSIST, "/hr-assist/api/v1/chat", {
       method: "POST",
       body: JSON.stringify({ question }),
     }),
 };
-
 
 /** Asks HR Assist and measures the full browser-side round trip (network + proxy + server). */
 export async function askWithTiming(question: string): Promise<{ response: ChatResponse; roundTripMs: number }> {

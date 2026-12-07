@@ -39,6 +39,7 @@ export interface Run {
   startedAt: string | null;
   finishedAt: string | null;
   durationMs: number | null;
+    incident: boolean;
 }
 
 export interface Check {
@@ -142,6 +143,8 @@ export interface Feedback {
   sources: string[];
   status: "NEW" | "CONVERTED" | "DISMISSED";
   createdAt: string;
+    convertedCaseId: string | null;
+  reviewedAt: string | null;
 }
 
 
@@ -235,4 +238,35 @@ export interface Calibration {
   confusion: Record<string, Record<string, number>>;
   items: CalibrationItem[];
   createdAt: string;
+}
+
+// ---------- Test cases ----------
+
+export interface TestCase {
+  id: string;
+  suiteId: string;
+  caseKey: string;
+  question: string;
+  expectedAnswer: string | null;
+  expectedFacts: string[];
+  expectedOutcome: ExpectedOutcome;
+  category: CaseCategory;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CaseRequest {
+  caseKey: string;
+  question: string;
+  expectedAnswer?: string;
+  expectedFacts: string[];
+  expectedOutcome: ExpectedOutcome;
+  category: CaseCategory;
+  enabled?: boolean;
+}
+
+export interface ConvertFeedbackRequest {
+  suiteId: string;
+  testCase: CaseRequest;
 }

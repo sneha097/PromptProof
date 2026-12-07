@@ -6,8 +6,10 @@ import Layout from "./components/Layout";
 const OverviewPage = lazy(() => import("./pages/OverviewPage"));
 const RunDetailPage = lazy(() => import("./pages/RunDetailPage"));
 const ComparePage = lazy(() => import("./pages/ComparePage"));
-const AssistantPage = lazy(() => import("./pages/AssistantPage"));
+const SuitesPage = lazy(() => import("./pages/SuitesPage"));
+const ReviewQueuePage = lazy(() => import("./pages/ReviewQueuePage"));
 const JudgePage = lazy(() => import("./pages/JudgePage"));
+const AssistantPage = lazy(() => import("./pages/AssistantPage"));
 
 function NotFound() {
   return (
@@ -32,8 +34,10 @@ export default function App() {
           <Route index element={<OverviewPage />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
           <Route path="runs/:runId/compare" element={<ComparePage />} />
-          <Route path="assistant" element={<AssistantPage />} />
+          <Route path="suites" element={<SuitesPage />} />
+          <Route path="review" element={<ReviewQueuePage />} />
           <Route path="judge" element={<JudgePage />} />
+          <Route path="assistant" element={<AssistantPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

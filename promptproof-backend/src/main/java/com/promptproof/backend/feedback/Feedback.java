@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** A user's rating of one assistant answer, with a snapshot of what was rated. */
+/** A user's rating of one assistant answer, with a snapshot of what was rated, and its review outcome. */
 @Entity
 @Table(name = "assistant_feedback")
 public class Feedback {
@@ -50,6 +50,13 @@ public class Feedback {
     @Column(nullable = false, length = 20)
     private FeedbackStatus status;
 
+    /** The regression test case this feedback became, if converted. */
+    @Column(name = "converted_case_id")
+    private UUID convertedCaseId;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -70,6 +77,25 @@ public class Feedback {
         this.status = FeedbackStatus.NEW;
     }
 
+    public void markConverted(UUID testCaseId) {
+        requireNew();
+        this.status = FeedbackStatus.CONVERTED;
+        this.convertedCaseId = testCaseId;
+        this.reviewedAt = Instant.now();
+    }
+
+    public void dismiss() {
+        requireNew();
+        this.status = FeedbackStatus.DISMISSED;
+        this.reviewedAt = Instant.now();
+    }
+
+    private void requireNew() {
+        if (status != FeedbackStatus.NEW) {
+            throw new IllegalStateException("Feedback " + id + " was already reviewed (" + status + ")");
+        }
+    }
+
     public UUID getId() { return id; }
     public String getQuestion() { return question; }
     public String getAnswer() { return answer; }
@@ -81,5 +107,7 @@ public class Feedback {
         return citedSources.isEmpty() ? List.of() : List.of(citedSources.split("\n"));
     }
     public FeedbackStatus getStatus() { return status; }
+    public UUID getConvertedCaseId() { return convertedCaseId; }
+    public Instant getReviewedAt() { return reviewedAt; }
     public Instant getCreatedAt() { return createdAt; }
 }
