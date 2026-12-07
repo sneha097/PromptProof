@@ -1,9 +1,13 @@
 // Mirrors the backend DTOs exactly. A renamed field becomes a compile error, not a blank screen.
 
+// ---------- Shared enums ----------
+
 export type RunStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
 export type ResultStatus = "PASSED" | "FAILED" | "ERROR";
 export type ExpectedOutcome = "ANSWERED" | "NO_RELEVANT_CONTEXT" | "BLOCKED";
 export type CaseCategory = "FACTUAL" | "OUT_OF_SCOPE" | "SECURITY" | "AMBIGUOUS";
+
+// ---------- Suites and test cases ----------
 
 export interface Suite {
   id: string;
@@ -14,6 +18,32 @@ export interface Suite {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface TestCase {
+  id: string;
+  suiteId: string;
+  caseKey: string;
+  question: string;
+  expectedAnswer: string | null;
+  expectedFacts: string[];
+  expectedOutcome: ExpectedOutcome;
+  category: CaseCategory;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CaseRequest {
+  caseKey: string;
+  question: string;
+  expectedAnswer?: string;
+  expectedFacts: string[];
+  expectedOutcome: ExpectedOutcome;
+  category: CaseCategory;
+  enabled?: boolean;
+}
+
+// ---------- Runs and results ----------
 
 export interface StartRunRequest {
   suiteId: string;
@@ -39,7 +69,7 @@ export interface Run {
   startedAt: string | null;
   finishedAt: string | null;
   durationMs: number | null;
-    incident: boolean;
+  incident: boolean;
 }
 
 export interface Check {
@@ -47,7 +77,7 @@ export interface Check {
   passed: boolean;
   score: number;
   reason: string;
-    advisory: boolean;
+  advisory: boolean;
 }
 
 export interface Result {
@@ -70,73 +100,6 @@ export interface Result {
   checks: Check[];
   createdAt: string;
 }
-
-/** RFC 9457 error body, as produced by GlobalExceptionHandler. */
-export interface ProblemDetail {
-  type?: string;
-  title?: string;
-  status?: number;
-  detail?: string;
-  errors?: Record<string, string>;
-}
-
-
-
-// ---------- HR Assist chat (the system under test) ----------
-
-export type AnswerOutcome = "ANSWERED" | "NO_RELEVANT_CONTEXT" | "BLOCKED";
-
-export interface ChatSource {
-  document: string;
-  chunkIndex: number;
-  similarity: number;
-  content: string;
-}
-
-export interface ChatMetadata {
-  model: string | null;
-  latencyMs: number;
-  retrievedChunks: number;
-  promptTokens: number | null;
-  completionTokens: number | null;
-  outcome: AnswerOutcome;
-}
-
-export interface ChatResponse {
-  answer: string;
-  sources: ChatSource[];
-  metadata: ChatMetadata;
-}
-
-// ---------- Feedback ----------
-
-export type Rating = "UP" | "DOWN";
-
-export interface FeedbackRequest {
-  question: string;
-  answer: string | null;
-  outcome: string | null;
-  rating: Rating;
-  comment?: string;
-  model?: string | null;
-  sources: string[];
-}
-
-export interface Feedback {
-  id: string;
-  question: string;
-  answer: string | null;
-  outcome: string | null;
-  rating: Rating;
-  comment: string | null;
-  model: string | null;
-  sources: string[];
-  status: "NEW" | "CONVERTED" | "DISMISSED";
-  createdAt: string;
-    convertedCaseId: string | null;
-  reviewedAt: string | null;
-}
-
 
 // ---------- Run comparison ----------
 
@@ -173,7 +136,118 @@ export interface Comparison {
   cases: CaseDiff[];
 }
 
+// ---------- Errors ----------
 
+/** RFC 9457 error body, as produced by GlobalExceptionHandler. */
+export interface ProblemDetail {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  errors?: Record<string, string>;
+}
+
+// ---------- HR Assist chat (the system under test) ----------
+
+export type AnswerOutcome = "ANSWERED" | "NO_RELEVANT_CONTEXT" | "BLOCKED";
+
+export interface ChatSource {
+  document: string;
+  chunkIndex: number;
+  similarity: number;
+  content: string;
+}
+
+export interface ChatMetadata {
+  model: string | null;
+  latencyMs: number;
+  retrievedChunks: number;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  outcome: AnswerOutcome;
+}
+
+export interface ChatResponse {
+  answer: string;
+  sources: ChatSource[];
+  metadata: ChatMetadata;
+}
+
+// ---------- HR Assist streaming (SSE) ----------
+
+export interface StreamTimings {
+  embeddingMs: number;
+  searchMs: number;
+  timeToFirstTokenMs: number | null;
+  generationMs: number | null;
+  totalMs: number;
+}
+
+export interface StreamMeta {
+  sources: ChatSource[];
+  retrievedChunks: number;
+  embeddingMs: number;
+  searchMs: number;
+  promptVersion: string;
+}
+
+export interface StreamDone {
+  answer: string;
+  outcome: AnswerOutcome;
+  model: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  timings: StreamTimings;
+  promptVersion: string;
+}
+
+/** One question/answer exchange on the Assistant page. */
+export interface ChatTurn {
+  id: string;
+  question: string;
+  state: "pending" | "streaming" | "done" | "error";
+  streamedText?: string;
+  sources?: ChatSource[];
+  response?: ChatResponse;
+  roundTripMs?: number;
+  timings?: StreamTimings;
+  promptVersion?: string;
+  error?: string;
+}
+
+// ---------- Feedback and review queue ----------
+
+export type Rating = "UP" | "DOWN";
+
+export interface FeedbackRequest {
+  question: string;
+  answer: string | null;
+  outcome: string | null;
+  rating: Rating;
+  comment?: string;
+  model?: string | null;
+  sources: string[];
+}
+
+export interface Feedback {
+  id: string;
+  question: string;
+  answer: string | null;
+  outcome: string | null;
+  rating: Rating;
+  comment: string | null;
+  model: string | null;
+  sources: string[];
+  status: "NEW" | "CONVERTED" | "DISMISSED";
+  createdAt: string;
+  convertedCaseId: string | null;
+  reviewedAt: string | null;
+}
+
+export interface ConvertFeedbackRequest {
+  suiteId: string;
+  testCase: CaseRequest;
+}
 
 // ---------- LLM judge ----------
 
@@ -228,63 +302,4 @@ export interface Calibration {
   confusion: Record<string, Record<string, number>>;
   items: CalibrationItem[];
   createdAt: string;
-}
-
-// ---------- Test cases ----------
-
-export interface TestCase {
-  id: string;
-  suiteId: string;
-  caseKey: string;
-  question: string;
-  expectedAnswer: string | null;
-  expectedFacts: string[];
-  expectedOutcome: ExpectedOutcome;
-  category: CaseCategory;
-  enabled: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CaseRequest {
-  caseKey: string;
-  question: string;
-  expectedAnswer?: string;
-  expectedFacts: string[];
-  expectedOutcome: ExpectedOutcome;
-  category: CaseCategory;
-  enabled?: boolean;
-}
-
-export interface ConvertFeedbackRequest {
-  suiteId: string;
-  testCase: CaseRequest;
-}
-
-// ---------- HR Assist streaming (SSE) ----------
-
-export interface StreamTimings {
-  embeddingMs: number;
-  searchMs: number;
-  timeToFirstTokenMs: number | null;
-  generationMs: number | null;
-  totalMs: number;
-}
-
-export interface StreamMeta {
-  sources: ChatSource[];
-  retrievedChunks: number;
-  embeddingMs: number;
-  searchMs: number;
-  promptVersion: string;
-}
-
-export interface StreamDone {
-  answer: string;
-  outcome: AnswerOutcome;
-  model: string | null;
-  promptTokens: number | null;
-  completionTokens: number | null;
-  timings: StreamTimings;
-  promptVersion: string;
 }
