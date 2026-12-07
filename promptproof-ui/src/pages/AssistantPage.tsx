@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageSquareText, SendHorizontal } from "lucide-react";
-import { askWithTiming } from "../api/client";
-import type { ChatTurn } from "../api/types";
+import { MessageSquareText, SendHorizontal, Square } from "lucide-react";
+import { streamChat } from "../api/client";
+import type { ChatResponse, ChatSource, ChatTurn } from "../api/types";
 import AnswerInspector from "../components/AnswerInspector";
 import ChatMessage from "../components/ChatMessage";
 
@@ -17,13 +17,14 @@ export default function AssistantPage() {
   const [draft, setDraft] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  // Keeping the newest message in view is a DOM side effect, which is what effects are for.
+  // Keeping the newest text in view is a DOM side effect, which is what effects are for.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns]);
 
-  const busy = turns.some((turn) => turn.state === "pending");
+  const busy = turns.some((turn) => turn.state === "pending" || turn.state === "streaming");
   const answered = turns.filter((turn) => turn.state === "done");
   const inspected = answered.find((turn) => turn.id === selectedId) ?? answered.at(-1);
 
@@ -31,20 +32,55 @@ export default function AssistantPage() {
     setTurns((previous) => previous.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
   }
 
+  function appendText(id: string, text: string) {
+    setTurns((previous) =>
+      previous.map((turn) => (turn.id === id ? { ...turn, streamedText: (turn.streamedText ?? "") + text } : turn)),
+    );
+  }
+
   async function ask(question: string) {
     const text = question.trim();
     if (!text || busy) return;
 
     const id = crypto.randomUUID();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setDraft("");
     setSelectedId(null);
     setTurns((previous) => [...previous, { id, question: text, state: "pending" }]);
 
-       try {
-      const { response, roundTripMs } = await askWithTiming(text);
-      update(id, { state: "done", response, roundTripMs });
+    let sources: ChatSource[] = [];
+    try {
+      const { done, roundTripMs } = await streamChat(
+        text,
+        {
+          onMeta: (meta) => {
+            sources = meta.sources;
+            update(id, { state: "streaming", sources: meta.sources, streamedText: "" });
+          },
+          onToken: (token) => appendText(id, token),
+        },
+        controller.signal,
+      );
+
+      // The "done" event is authoritative: e.g. a guardrail may have replaced the streamed text.
+      const response: ChatResponse = {
+        answer: done.answer,
+        sources: done.outcome === "ANSWERED" ? sources : [],
+        metadata: {
+          model: done.model,
+          latencyMs: done.timings.totalMs,
+          retrievedChunks: sources.length,
+          promptTokens: done.promptTokens,
+          completionTokens: done.completionTokens,
+          outcome: done.outcome,
+        },
+      };
+      update(id, { state: "done", response, roundTripMs, timings: done.timings, promptVersion: done.promptVersion });
     } catch (error) {
       update(id, { state: "error", error: error instanceof Error ? error.message : "Something went wrong" });
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
     }
   }
 
@@ -53,7 +89,7 @@ export default function AssistantPage() {
       <header>
         <h1 className="text-xl font-semibold tracking-tight">HR Assist</h1>
         <p className="mt-1 text-sm text-muted">
-          Ask about Demo Co. policies. Answers are grounded in retrieved policy chunks. Click an answer to inspect it.
+          Ask about Demo Co. policies. Answers stream in, grounded in retrieved policy chunks. Click an answer to inspect it.
         </p>
       </header>
 
@@ -115,14 +151,25 @@ export default function AssistantPage() {
                 placeholder="Ask about leave, notice periods, remote work…"
                 className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted/60"
               />
-              <button
-                type="submit"
-                disabled={busy || !draft.trim()}
-                className="grid size-9 place-items-center rounded-lg bg-accent text-white hover:bg-accent/90 disabled:opacity-40"
-                title="Send"
-              >
-                <SendHorizontal className="size-4" />
-              </button>
+              {busy ? (
+                <button
+                  type="button"
+                  onClick={() => abortRef.current?.abort()}
+                  className="grid size-9 place-items-center rounded-lg bg-fail/80 text-white hover:bg-fail"
+                  title="Stop"
+                >
+                  <Square className="size-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!draft.trim()}
+                  className="grid size-9 place-items-center rounded-lg bg-accent text-white hover:bg-accent/90 disabled:opacity-40"
+                  title="Send"
+                >
+                  <SendHorizontal className="size-4" />
+                </button>
+              )}
             </div>
             <p className="mt-2 px-1 text-[11px] text-muted">
               Enter to send · Shift+Enter for a new line · each question is answered independently
@@ -134,10 +181,12 @@ export default function AssistantPage() {
           <AnswerInspector
             response={inspected.response}
             roundTripMs={inspected.roundTripMs ?? inspected.response.metadata.latencyMs}
+            timings={inspected.timings}
+            promptVersion={inspected.promptVersion}
           />
         ) : (
           <aside className="hidden place-items-center rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted lg:grid">
-            Ask a question to see the outcome, latency split, tokens and retrieved chunks here.
+            Ask a question to see the outcome, timing waterfall, tokens and retrieved chunks here.
           </aside>
         )}
       </div>

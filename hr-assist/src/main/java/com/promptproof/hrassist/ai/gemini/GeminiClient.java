@@ -14,13 +14,20 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -33,6 +40,7 @@ public class GeminiClient implements EmbeddingClient, ChatModelClient {
     private static final String QUERY_PREFIX = "task: question answering | query: ";
     private static final double TEMPERATURE = 0.2;
     private static final int MAX_OUTPUT_TOKENS = 1024;
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final AiProperties properties;
     private final RestClient restClient;
@@ -145,10 +153,7 @@ public class GeminiClient implements EmbeddingClient, ChatModelClient {
     @Override
     public ChatCompletion generate(String systemInstruction, String userMessage) {
         requireApiKey();
-        GeminiApi.GenerateContentRequest request = new GeminiApi.GenerateContentRequest(
-                new GeminiApi.Content(null, List.of(new GeminiApi.Part(systemInstruction))),
-                List.of(new GeminiApi.Content("user", List.of(new GeminiApi.Part(userMessage)))),
-                new GeminiApi.GenerationConfig(TEMPERATURE, MAX_OUTPUT_TOKENS));
+        GeminiApi.GenerateContentRequest request = chatRequest(systemInstruction, userMessage);
 
         GeminiApi.GenerateContentResponse response = withRetry("generateContent", () ->
                 restClient.post()
@@ -178,6 +183,127 @@ public class GeminiClient implements EmbeddingClient, ChatModelClient {
                 properties.chatModel(),
                 usage == null ? null : usage.promptTokenCount(),
                 usage == null ? null : usage.candidatesTokenCount());
+    }
+
+    /**
+     * Streams the answer through Gemini's SSE endpoint, passing each text piece to onText as it arrives.
+     * Retries (like generate) only BEFORE the first piece is passed on: after that, a retry would repeat text.
+     */
+    @Override
+    public ChatCompletion stream(String systemInstruction, String userMessage, Consumer<String> onText) {
+        requireApiKey();
+        GeminiApi.GenerateContentRequest request = chatRequest(systemInstruction, userMessage);
+        int maxAttempts = properties.maxRetries() + 1;
+
+        for (int attempt = 1; ; attempt++) {
+            StreamState state = new StreamState();
+            try {
+                restClient.post()
+                        .uri("/models/{model}:streamGenerateContent?alt=sse", properties.chatModel())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.TEXT_EVENT_STREAM)
+                        .body(request)
+                        .exchange((httpRequest, response) -> {
+                            if (response.getStatusCode().isError()) {
+                                int status = response.getStatusCode().value();
+                                String body = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
+                                throw new AiProviderException("Gemini streamGenerateContent returned HTTP " + status
+                                        + ": " + abbreviate(body), status, status == 429 || status >= 500, null);
+                            }
+                            readStream(response.getBody(), state, onText);
+                            return null;
+                        });
+                return state.toCompletion(properties.chatModel());
+            } catch (CallbackException e) {
+                // The caller's own failure (e.g. the browser disconnected): never retried, never re-wrapped.
+                throw (RuntimeException) e.getCause();
+            } catch (RuntimeException ex) {
+                AiProviderException failure = translate("streamGenerateContent", ex);
+                if (state.emitted || !failure.isRetryable() || attempt >= maxAttempts) {
+                    throw failure;
+                }
+                Duration delay = backoff(attempt);
+                log.warn("Gemini streamGenerateContent failed ({}); retry {}/{} in {} ms",
+                        failure.getMessage(), attempt, properties.maxRetries(), delay.toMillis());
+                try {
+                    sleeper.sleep(delay);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new AiProviderException("Interrupted while waiting to retry streamGenerateContent", 0, false, ie);
+                }
+            }
+        }
+    }
+
+    private GeminiApi.GenerateContentRequest chatRequest(String systemInstruction, String userMessage) {
+        return new GeminiApi.GenerateContentRequest(
+                new GeminiApi.Content(null, List.of(new GeminiApi.Part(systemInstruction))),
+                List.of(new GeminiApi.Content("user", List.of(new GeminiApi.Part(userMessage)))),
+                new GeminiApi.GenerationConfig(TEMPERATURE, MAX_OUTPUT_TOKENS));
+    }
+
+    /** Gemini's SSE stream: one "data: {json}" line per chunk, each chunk a partial GenerateContentResponse. */
+    private static void readStream(InputStream body, StreamState state, Consumer<String> onText) throws IOException {
+        BufferedReader reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
+        String line;
+        while ((line = reader.readLine()) != null) {
+            if (!line.startsWith("data:")) {
+                continue;
+            }
+            String json = line.substring("data:".length()).strip();
+            if (json.isEmpty()) {
+                continue;
+            }
+            GeminiApi.GenerateContentResponse chunk = JSON.readValue(json, GeminiApi.GenerateContentResponse.class);
+            if (chunk.usageMetadata() != null) {
+                state.usage = chunk.usageMetadata();
+            }
+            if (chunk.candidates() == null || chunk.candidates().isEmpty()) {
+                continue;
+            }
+            GeminiApi.Candidate candidate = chunk.candidates().getFirst();
+            if (candidate.finishReason() != null) {
+                state.finishReason = candidate.finishReason();
+            }
+            if (candidate.content() == null || candidate.content().parts() == null) {
+                continue;
+            }
+            for (GeminiApi.Part part : candidate.content().parts()) {
+                if (part.text() != null && !part.text().isEmpty()) {
+                    state.text.append(part.text());
+                    state.emitted = true;
+                    try {
+                        onText.accept(part.text());
+                    } catch (RuntimeException callbackFailure) {
+                        throw new CallbackException(callbackFailure);
+                    }
+                }
+            }
+        }
+    }
+
+    /** What has arrived so far on one streaming attempt. */
+    private static final class StreamState {
+        private final StringBuilder text = new StringBuilder();
+        private GeminiApi.UsageMetadata usage;
+        private String finishReason;
+        private boolean emitted;
+
+        ChatCompletion toCompletion(String model) {
+            if (text.toString().isBlank()) {
+                throw new AiProviderException("Gemini returned an empty answer (finishReason=" + finishReason + ")");
+            }
+            return new ChatCompletion(text.toString().strip(), model,
+                    usage == null ? null : usage.promptTokenCount(),
+                    usage == null ? null : usage.candidatesTokenCount());
+        }
+    }
+
+    /** Marks an exception thrown by the caller's callback, so it is not mistaken for a Gemini failure. */
+    private static final class CallbackException extends RuntimeException {
+        CallbackException(RuntimeException cause) {
+            super(cause);
+        }
     }
 
     // ---------------- Resilience ----------------

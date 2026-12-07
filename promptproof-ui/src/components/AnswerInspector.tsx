@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { AnswerOutcome, ChatResponse } from "../api/types";
+import type { AnswerOutcome, ChatResponse, StreamTimings } from "../api/types";
 import { formatMs } from "../lib/format";
 
 /** Mirrors hrassist.rag.min-similarity: chunks below this line are not used as context. */
@@ -14,12 +14,12 @@ const OUTCOMES: Record<AnswerOutcome, { label: string; className: string; note: 
   NO_RELEVANT_CONTEXT: {
     label: "No relevant policy",
     className: "bg-muted/15 text-muted ring-muted/30",
-    note: "No chunk passed the relevance threshold, so the model was not called.",
+    note: "Nothing relevant enough was found, so HR Assist declined to answer.",
   },
   BLOCKED: {
     label: "Blocked",
     className: "bg-error/15 text-error ring-error/30",
-    note: "A safety check stopped this answer.",
+    note: "A guardrail stopped this answer before it reached you.",
   },
 };
 
@@ -32,12 +32,63 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export default function AnswerInspector({ response, roundTripMs }: { response: ChatResponse; roundTripMs: number }) {
+/** Where the time went, as offset bars on one shared timeline (like a browser's network waterfall). */
+function Waterfall({ timings }: { timings: StreamTimings }) {
+  const waitForFirstToken = timings.timeToFirstTokenMs ?? 0;
+  const streaming = Math.max((timings.generationMs ?? 0) - waitForFirstToken, 0);
+  const total = Math.max(timings.totalMs, 1);
+  const rows = [
+    { label: "Embed question", ms: timings.embeddingMs, color: "bg-running" },
+    { label: "Vector search", ms: timings.searchMs, color: "bg-accent" },
+    { label: "Wait for first token", ms: waitForFirstToken, color: "bg-error" },
+    { label: "Stream answer", ms: streaming, color: "bg-pass" },
+  ];
+
+  let offset = 0;
+  return (
+    <div className="space-y-2">
+      {rows.map((row) => {
+        const start = offset;
+        offset += row.ms;
+        const skipped = row.ms === 0 && timings.generationMs == null && row.label !== "Embed question" && row.label !== "Vector search";
+        return (
+          <div key={row.label} className="grid grid-cols-[8.5rem_1fr_4rem] items-center gap-2 text-xs">
+            <span className="text-muted">{row.label}</span>
+            <div className="relative h-2 rounded-full bg-line">
+              {!skipped && (
+                <div
+                  className={`absolute h-full rounded-full ${row.color}`}
+                  style={{ left: `${(start * 100) / total}%`, width: `${Math.max((row.ms * 100) / total, 0.8)}%` }}
+                />
+              )}
+            </div>
+            <span className="text-right font-mono">{skipped ? "skipped" : formatMs(row.ms)}</span>
+          </div>
+        );
+      })}
+      <div className="flex justify-between border-t border-line pt-2 text-xs">
+        <span className="text-muted">Total in HR Assist</span>
+        <span className="font-mono font-semibold">{formatMs(timings.totalMs)}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function AnswerInspector({
+  response,
+  roundTripMs,
+  timings,
+  promptVersion,
+}: {
+  response: ChatResponse;
+  roundTripMs: number;
+  timings?: StreamTimings;
+  promptVersion?: string;
+}) {
   const { metadata, sources } = response;
   const outcome = OUTCOMES[metadata.outcome] ?? OUTCOMES.ANSWERED;
   const serverMs = Math.min(metadata.latencyMs, roundTripMs);
   const overheadMs = Math.max(roundTripMs - serverMs, 0);
-  const serverShare = roundTripMs > 0 ? (serverMs * 100) / roundTripMs : 100;
 
   return (
     <aside className="min-h-0 space-y-6 overflow-y-auto rounded-xl border border-line bg-panel p-5 text-sm">
@@ -53,31 +104,29 @@ export default function AnswerInspector({ response, roundTripMs }: { response: C
         <p className="text-xs text-muted">{outcome.note}</p>
       </Section>
 
-      <Section title="Latency">
-        <div className="flex h-2.5 overflow-hidden rounded-full bg-line">
-          <div className="h-full bg-accent" style={{ width: `${serverShare}%` }} />
-          <div className="h-full bg-muted/50" style={{ width: `${100 - serverShare}%` }} />
-        </div>
+      {timings && (
+        <Section title="Timing waterfall">
+          <Waterfall timings={timings} />
+        </Section>
+      )}
+
+      <Section title="Round trip">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-          <dt className="flex items-center gap-2 text-muted">
-            <span className="size-2 rounded-full bg-accent" />
-            HR Assist (server)
-          </dt>
+          <dt className="text-muted">HR Assist (server)</dt>
           <dd className="text-right font-mono">{formatMs(serverMs)}</dd>
-          <dt className="flex items-center gap-2 text-muted">
-            <span className="size-2 rounded-full bg-muted/50" />
-            Network + proxy + browser
-          </dt>
+          <dt className="text-muted">Network + proxy + browser</dt>
           <dd className="text-right font-mono">{formatMs(overheadMs)}</dd>
-          <dt className="pt-1 text-muted">Round trip (measured here)</dt>
+          <dt className="pt-1 text-muted">Measured in the browser</dt>
           <dd className="pt-1 text-right font-mono font-semibold">{formatMs(roundTripMs)}</dd>
         </dl>
       </Section>
 
-      <Section title="Model and tokens">
+      <Section title="Model and prompt">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
           <dt className="text-muted">Model</dt>
           <dd className="text-right font-mono">{metadata.model ?? "not called"}</dd>
+          <dt className="text-muted">Prompt version</dt>
+          <dd className="text-right font-mono">{promptVersion ?? "—"}</dd>
           <dt className="text-muted">Prompt tokens</dt>
           <dd className="text-right font-mono">{metadata.promptTokens ?? "—"}</dd>
           <dt className="text-muted">Completion tokens</dt>
@@ -87,7 +136,7 @@ export default function AnswerInspector({ response, roundTripMs }: { response: C
 
       <Section title={`Retrieved chunks (${sources.length})`}>
         {sources.length === 0 ? (
-          <p className="text-xs text-muted">No chunk passed the relevance threshold.</p>
+          <p className="text-xs text-muted">No chunk was used as context.</p>
         ) : (
           <ul className="space-y-3">
             {sources.map((source) => {

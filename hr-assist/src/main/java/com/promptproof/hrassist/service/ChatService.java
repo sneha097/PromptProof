@@ -75,7 +75,7 @@ public class ChatService {
         return response(completion.text(), sources, relevant.size(), completion, start, AnswerOutcome.ANSWERED);
     }
 
-    private static boolean isNoInformation(String text) {
+        public static boolean isNoInformation(String text) {
         return text.toLowerCase(Locale.ROOT).replace('\u2019', '\'').contains(NO_INFORMATION_MARKER);
     }
 

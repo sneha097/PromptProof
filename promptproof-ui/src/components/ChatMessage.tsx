@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FileText, LoaderCircle, Send, ThumbsDown, ThumbsUp, TriangleAlert } from "lucide-react";
 import { api } from "../api/client";
-import type { ChatResponse, ChatTurn, Rating } from "../api/types";
+import type { ChatResponse, ChatSource, ChatTurn, Rating } from "../api/types";
 import { formatMs } from "../lib/format";
 
 type FeedbackState =
@@ -61,11 +61,7 @@ function FeedbackBar({ question, response }: { question: string; response: ChatR
         <button type="submit" className="rounded-md p-1.5 text-muted hover:bg-panel-2 hover:text-ink" title="Send">
           <Send className="size-3.5" />
         </button>
-        <button
-          type="button"
-          onClick={() => setState({ kind: "idle" })}
-          className="text-xs text-muted hover:text-ink"
-        >
+        <button type="button" onClick={() => setState({ kind: "idle" })} className="text-xs text-muted hover:text-ink">
           Cancel
         </button>
       </form>
@@ -101,9 +97,26 @@ const OUTCOME_LABELS: Record<string, string> = {
   BLOCKED: "Blocked by a safety check",
 };
 
+function SourceChips({ sources }: { sources: ChatSource[] }) {
+  const documents = [...new Set(sources.map((source) => source.document))];
+  if (documents.length === 0) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-1.5">
+      {documents.map((document) => (
+        <span
+          key={document}
+          className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] text-muted"
+        >
+          <FileText className="size-3" />
+          {document}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export default function ChatMessage({ turn, selected, onSelect }: { turn: ChatTurn; selected: boolean; onSelect: () => void }) {
   const response = turn.response;
-  const documents = response ? [...new Set(response.sources.map((source) => source.document))] : [];
 
   return (
     <div className="space-y-3">
@@ -116,14 +129,38 @@ export default function ChatMessage({ turn, selected, onSelect }: { turn: ChatTu
       {turn.state === "pending" && (
         <div className="flex items-center gap-2 text-sm text-muted">
           <LoaderCircle className="size-4 animate-spin" />
-          Searching the policies and drafting an answer…
+          Searching the policies…
+        </div>
+      )}
+
+      {turn.state === "streaming" && (
+        <div className="max-w-[90%] rounded-2xl rounded-bl-sm border border-accent/30 bg-panel p-4 text-sm">
+          {turn.streamedText ? (
+            <p className="leading-relaxed whitespace-pre-wrap">
+              {turn.streamedText}
+              <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse bg-accent" />
+            </p>
+          ) : (
+            <p className="flex items-center gap-2 text-muted">
+              <LoaderCircle className="size-4 animate-spin" />
+              Found {turn.sources?.length ?? 0} relevant chunk{turn.sources?.length === 1 ? "" : "s"}, drafting an answer…
+            </p>
+          )}
+          <SourceChips sources={turn.sources ?? []} />
         </div>
       )}
 
       {turn.state === "error" && (
-        <div className="flex gap-2 rounded-xl border border-fail/30 bg-fail/10 p-3 text-sm text-fail">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>{turn.error}</span>
+        <div className="max-w-[90%] space-y-2">
+          {turn.streamedText && (
+            <p className="rounded-2xl rounded-bl-sm border border-line bg-panel p-4 text-sm whitespace-pre-wrap text-muted">
+              {turn.streamedText}
+            </p>
+          )}
+          <div className="flex gap-2 rounded-xl border border-fail/30 bg-fail/10 p-3 text-sm text-fail">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            <span>{turn.error}</span>
+          </div>
         </div>
       )}
 
@@ -140,27 +177,15 @@ export default function ChatMessage({ turn, selected, onSelect }: { turn: ChatTu
             </div>
           )}
           <p className="leading-relaxed whitespace-pre-wrap">{response.answer}</p>
-
-          {documents.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {documents.map((document) => (
-                <span
-                  key={document}
-                  className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] text-muted"
-                >
-                  <FileText className="size-3" />
-                  {document}
-                </span>
-              ))}
-            </div>
-          )}
+          <SourceChips sources={response.sources} />
 
           <div
             className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3"
             onClick={(event) => event.stopPropagation()}
           >
             <span className="font-mono text-[11px] text-muted">
-              {formatMs(turn.roundTripMs ?? response.metadata.latencyMs)} · {response.metadata.retrievedChunks} chunks
+              {formatMs(turn.timings?.totalMs ?? response.metadata.latencyMs)}
+              {turn.timings?.timeToFirstTokenMs != null && ` · first token ${formatMs(turn.timings.timeToFirstTokenMs)}`}
             </span>
             <FeedbackBar question={turn.question} response={response} />
           </div>

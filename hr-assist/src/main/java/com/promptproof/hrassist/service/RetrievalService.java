@@ -19,7 +19,18 @@ public class RetrievalService {
     }
 
     public List<RetrievedChunk> search(String question, int limit) {
-        float[] queryVector = embeddingClient.embedQuery(question);
-        return repository.findMostSimilar(queryVector, embeddingClient.embeddingModel(), limit);
+        return searchWithTimings(question, limit).chunks();
     }
+
+    /** Same search, with the two stages timed separately: calling the embedding model vs querying pgvector. */
+    public TimedSearch searchWithTimings(String question, int limit) {
+        long started = System.nanoTime();
+        float[] queryVector = embeddingClient.embedQuery(question);
+        long embedded = System.nanoTime();
+        List<RetrievedChunk> chunks = repository.findMostSimilar(queryVector, embeddingClient.embeddingModel(), limit);
+        long searched = System.nanoTime();
+        return new TimedSearch(chunks, (embedded - started) / 1_000_000, (searched - embedded) / 1_000_000);
+    }
+
+    public record TimedSearch(List<RetrievedChunk> chunks, long embeddingMs, long searchMs) {}
 }

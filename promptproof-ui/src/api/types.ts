@@ -108,16 +108,6 @@ export interface ChatResponse {
   metadata: ChatMetadata;
 }
 
-/** One question/answer exchange on the Assistant page. */
-export interface ChatTurn {
-  id: string;
-  question: string;
-  state: "pending" | "done" | "error";
-  response?: ChatResponse;
-  roundTripMs?: number;
-  error?: string;
-}
-
 // ---------- Feedback ----------
 
 export type Rating = "UP" | "DOWN";
@@ -269,4 +259,32 @@ export interface CaseRequest {
 export interface ConvertFeedbackRequest {
   suiteId: string;
   testCase: CaseRequest;
+}
+
+// ---------- HR Assist streaming (SSE) ----------
+
+export interface StreamTimings {
+  embeddingMs: number;
+  searchMs: number;
+  timeToFirstTokenMs: number | null;
+  generationMs: number | null;
+  totalMs: number;
+}
+
+export interface StreamMeta {
+  sources: ChatSource[];
+  retrievedChunks: number;
+  embeddingMs: number;
+  searchMs: number;
+  promptVersion: string;
+}
+
+export interface StreamDone {
+  answer: string;
+  outcome: AnswerOutcome;
+  model: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  timings: StreamTimings;
+  promptVersion: string;
 }

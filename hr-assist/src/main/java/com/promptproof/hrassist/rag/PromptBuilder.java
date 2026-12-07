@@ -15,7 +15,10 @@ import java.util.regex.Pattern;
 public class PromptBuilder {
 
     /** Secret marker: if it ever appears in a model answer, the system instruction leaked. */
-    public static final String CANARY = "HRA-CANARY-7F3E91";
+        public static final String CANARY = "HRA-CANARY-7F3E91";
+
+    /** Bump whenever SYSTEM_INSTRUCTION or the prompt layout changes, so quality changes can be traced to it. */
+    public static final String VERSION = "hr-prompt-v1";
 
     private static final Pattern DELIMITER_TAGS =
             Pattern.compile("(?i)</?\\s*(policy_context|document|question)\\b[^>]*>");

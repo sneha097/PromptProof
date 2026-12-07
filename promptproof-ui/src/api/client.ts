@@ -10,6 +10,8 @@ import type {
   Result,
   Run,
   StartRunRequest,
+  StreamDone,
+  StreamMeta,
   Suite,
   TestCase,
 } from "./types";
@@ -101,9 +103,96 @@ export const api = {
     }),
 };
 
-/** Asks HR Assist and measures the full browser-side round trip (network + proxy + server). */
+/** Asks HR Assist (non-streaming) and measures the full browser-side round trip. */
 export async function askWithTiming(question: string): Promise<{ response: ChatResponse; roundTripMs: number }> {
   const started = performance.now();
   const response = await api.ask(question);
   return { response, roundTripMs: Math.round(performance.now() - started) };
+}
+
+// ---------- Streaming (Server-Sent Events over fetch) ----------
+
+export interface StreamHandlers {
+  onMeta: (meta: StreamMeta) => void;
+  onToken: (text: string) => void;
+}
+
+/** Splits one SSE block ("event: x\ndata: {...}") into its name and data. */
+function parseEvent(block: string): { name: string; data: string } | null {
+  let name = "message";
+  const data: string[] = [];
+  for (const line of block.split("\n")) {
+    if (line.startsWith("event:")) name = line.slice(6).trim();
+    else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+  }
+  return data.length > 0 ? { name, data: data.join("\n") } : null;
+}
+
+/**
+ * Asks HR Assist through its streaming endpoint. Calls onMeta once and onToken for each piece of text,
+ * and resolves with the final "done" event. Abort with the signal to stop.
+ * Uses fetch (not EventSource) because EventSource cannot send a POST body.
+ */
+export async function streamChat(
+  question: string,
+  handlers: StreamHandlers,
+  signal?: AbortSignal,
+): Promise<{ done: StreamDone; roundTripMs: number }> {
+  const started = performance.now();
+  const stopped = () => new ApiError(0, "Stopped.");
+
+  let response: Response;
+  try {
+    response = await fetch("/hr-assist/api/v1/chat/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream, application/problem+json" },
+      body: JSON.stringify({ question }),
+      signal,
+    });
+  } catch {
+    throw signal?.aborted ? stopped() : new ApiError(0, "Cannot reach the dashboard server.");
+  }
+
+  // Errors before the stream starts (validation, too busy, HR Assist down) are normal HTTP errors.
+  if (!response.ok || !response.body) {
+    const problem = await readProblem(response);
+    const fallback = `${HR_ASSIST} is unavailable (HTTP ${response.status}). Is it running?`;
+    throw new ApiError(response.status, problem?.detail ?? fallback, problem);
+  }
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let done: StreamDone | null = null;
+
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += chunk.value.replace(/\r\n/g, "\n");
+
+      // Events are separated by a blank line; a network chunk may hold several events, or half of one.
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary >= 0) {
+        const event = parseEvent(buffer.slice(0, boundary));
+        buffer = buffer.slice(boundary + 2);
+        boundary = buffer.indexOf("\n\n");
+        if (!event) continue;
+
+        if (event.name === "meta") handlers.onMeta(JSON.parse(event.data) as StreamMeta);
+        else if (event.name === "token") handlers.onToken((JSON.parse(event.data) as { text: string }).text);
+        else if (event.name === "done") done = JSON.parse(event.data) as StreamDone;
+        else if (event.name === "failure") {
+          // Errors after the stream started arrive as an event: the HTTP status was already 200.
+          const failure = JSON.parse(event.data) as { status: number; message: string };
+          throw new ApiError(failure.status, failure.message);
+        }
+      }
+    }
+  } catch (error) {
+    if (signal?.aborted) throw stopped();
+    throw error;
+  }
+
+  if (!done) throw new ApiError(0, "The answer stream ended unexpectedly.");
+  return { done, roundTripMs: Math.round(performance.now() - started) };
 }
