@@ -4,6 +4,8 @@ import { FlaskConical, Inbox, LayoutDashboard, Menu, MessageSquare, Scale, X } f
 import { useFeedback, useHealth } from "../api/queries";
 import ErrorBoundary from "./ErrorBoundary";
 
+import { healthUrls } from "../api/client";
+
 /** Browser-tab title for each route. */
 const TITLES: Array<[RegExp, string]> = [
   [/^\/$/, "Overview"],
@@ -106,8 +108,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="mt-auto space-y-2 border-t border-line px-2 pt-4">
         <div className="text-[10px] tracking-wider text-muted uppercase">Services</div>
-        <HealthDot label="PromptProof API" url="/actuator/health" />
-        <HealthDot label="HR Assist" url="/hr-assist/actuator/health" />
+             <HealthDot label="PromptProof API" url={healthUrls.promptProof} />
+        <HealthDot label="HR Assist" url={healthUrls.hrAssist} />
       </div>
     </>
   );

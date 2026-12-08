@@ -32,6 +32,18 @@ export class ApiError extends Error {
 const PROMPTPROOF = "PromptProof backend (port 8080)";
 const HR_ASSIST = "HR Assist (port 8081)";
 
+/**
+ * Where the services live. In development these are empty / "/hr-assist" and the Vite proxy forwards.
+ * In production they are set at BUILD time (VITE_ variables end up in public JavaScript: never secrets).
+ */
+const PROMPTPROOF_BASE: string = import.meta.env.VITE_PROMPTPROOF_URL ?? "";
+const HR_ASSIST_BASE: string = import.meta.env.VITE_HR_ASSIST_URL ?? "/hr-assist";
+
+export const healthUrls = {
+  promptProof: `${PROMPTPROOF_BASE}/actuator/health`,
+  hrAssist: `${HR_ASSIST_BASE}/actuator/health`,
+};
+
 async function readProblem(response: Response): Promise<ProblemDetail | null> {
   try {
     return (await response.json()) as ProblemDetail;
@@ -44,7 +56,8 @@ async function readProblem(response: Response): Promise<ProblemDetail | null> {
 async function request<T>(service: string, path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
+        // PromptProof paths start with /api/; HR Assist paths are already absolute (HR_ASSIST_BASE).
+    response = await fetch(path.startsWith("/api/") ? PROMPTPROOF_BASE + path : path, {
       ...init,
       headers: init.body
         ? { Accept: "application/json", "Content-Type": "application/json" }
@@ -97,8 +110,7 @@ export const api = {
 
   // ---- HR Assist (the system under test), through the Vite proxy ----
   ask: (question: string) =>
-    request<ChatResponse>(HR_ASSIST, "/hr-assist/api/v1/chat", {
-      method: "POST",
+    request<ChatResponse>(HR_ASSIST, `${HR_ASSIST_BASE}/api/v1/chat`, {      method: "POST",
       body: JSON.stringify({ question }),
     }),
 };
@@ -143,7 +155,7 @@ export async function streamChat(
 
   let response: Response;
   try {
-    response = await fetch("/hr-assist/api/v1/chat/stream", {
+        response = await fetch(`${HR_ASSIST_BASE}/api/v1/chat/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream, application/problem+json" },
       body: JSON.stringify({ question }),
