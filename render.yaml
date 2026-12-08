@@ -1,0 +1,62 @@
+# Render Blueprint: both backends as code. Secrets are "sync: false" (entered once in the Render
+# dashboard, never stored here). Deploys happen only after the GitHub CI checks pass.
+services:
+  - type: web
+    name: promptproof-hr-assist
+    runtime: docker
+    rootDir: hr-assist
+    plan: free
+    region: singapore
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://promptproof-sneha.vercel.app
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "10"
+      - key: RATE_LIMIT_PER_DAY
+        value: "100"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE
+        value: "3"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:ReservedCodeCacheSize=48M"
+
+  - type: web
+    name: promptproof-api
+    runtime: docker
+    rootDir: promptproof-backend
+    plan: free
+    region: singapore
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: HR_ASSIST_URL
+        value: https://promptproof-hr-assist.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://promptproof-sneha.vercel.app
+      - key: DEMO_READ_ONLY
+        value: "true"
+      - key: DEMO_ADMIN_TOKEN
+        generateValue: true
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE
+        value: "3"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:ReservedCodeCacheSize=48M"
