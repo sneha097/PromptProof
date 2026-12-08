@@ -44,7 +44,7 @@ jobs:
           DB_USERNAME: ${{ secrets.DB_USERNAME }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
 
-    promptproof-ui:
+  promptproof-ui:
     runs-on: ubuntu-latest
     defaults:
       run:
