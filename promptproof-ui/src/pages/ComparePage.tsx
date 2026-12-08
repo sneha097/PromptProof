@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../components/Skeleton";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, TriangleAlert } from "lucide-react";
@@ -59,7 +60,7 @@ export default function ComparePage() {
   );
 
   if (comparison.isPending) {
-    return <p className="text-sm text-muted">Comparing runs…</p>;
+    return <PageSkeleton />;
   }
   if (comparison.isError) {
     return (

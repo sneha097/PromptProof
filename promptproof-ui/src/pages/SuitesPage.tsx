@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../components/Skeleton";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { useCases, useSuites } from "../api/queries";
@@ -19,7 +20,7 @@ export default function SuitesPage() {
   const suite = suites.data?.find((item) => item.id === selectedId) ?? suites.data?.[0];
   const cases = useCases(suite?.id);
 
-  if (suites.isPending) return <p className="text-sm text-muted">Loading suites…</p>;
+  if (suites.isPending) return <PageSkeleton />;
   if (suites.isError) return <p className="text-sm text-fail">{suites.error.message}</p>;
   if (!suite) {
     return (

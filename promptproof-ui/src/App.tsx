@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Link, Route, Routes } from "react-router";
 import Layout from "./components/Layout";
+import { PageSkeleton } from "./components/Skeleton";
 
 // Each page becomes its own chunk, downloaded only when that route is visited.
 const OverviewPage = lazy(() => import("./pages/OverviewPage"));
@@ -22,25 +23,19 @@ function NotFound() {
   );
 }
 
-function PageLoading() {
-  return <p className="text-sm text-muted">Loading…</p>;
-}
-
 export default function App() {
   return (
-    <Suspense fallback={<PageLoading />}>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<OverviewPage />} />
-          <Route path="runs/:runId" element={<RunDetailPage />} />
-          <Route path="runs/:runId/compare" element={<ComparePage />} />
-          <Route path="suites" element={<SuitesPage />} />
-          <Route path="review" element={<ReviewQueuePage />} />
-          <Route path="judge" element={<JudgePage />} />
-          <Route path="assistant" element={<AssistantPage />} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
-    </Suspense>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Suspense fallback={<PageSkeleton />}><OverviewPage /></Suspense>} />
+        <Route path="runs/:runId" element={<Suspense fallback={<PageSkeleton />}><RunDetailPage /></Suspense>} />
+        <Route path="runs/:runId/compare" element={<Suspense fallback={<PageSkeleton />}><ComparePage /></Suspense>} />
+        <Route path="suites" element={<Suspense fallback={<PageSkeleton />}><SuitesPage /></Suspense>} />
+        <Route path="review" element={<Suspense fallback={<PageSkeleton />}><ReviewQueuePage /></Suspense>} />
+        <Route path="judge" element={<Suspense fallback={<PageSkeleton />}><JudgePage /></Suspense>} />
+        <Route path="assistant" element={<Suspense fallback={<PageSkeleton />}><AssistantPage /></Suspense>} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   );
 }

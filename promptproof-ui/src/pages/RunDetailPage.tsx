@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../components/Skeleton";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, LoaderCircle, TriangleAlert ,GitCompare } from "lucide-react";
@@ -48,7 +49,7 @@ export default function RunDetailPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   if (runQuery.isPending) {
-    return <p className="text-sm text-muted">Loading run…</p>;
+    return <PageSkeleton />;
   }
   if (runQuery.isError) {
     return (

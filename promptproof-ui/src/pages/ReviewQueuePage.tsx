@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../components/Skeleton";
 import { useState } from "react";
 import { Link } from "react-router";
 import { CircleCheck, FileText, Inbox, ThumbsDown, ThumbsUp } from "lucide-react";
@@ -19,7 +20,7 @@ export default function ReviewQueuePage() {
   const [tab, setTab] = useState<Tab>("NEW");
   const [converting, setConverting] = useState<Feedback | null>(null);
 
-  if (feedback.isPending) return <p className="text-sm text-muted">Loading feedback…</p>;
+  if (feedback.isPending) return <PageSkeleton />;
   if (feedback.isError) return <p className="text-sm text-fail">{feedback.error.message}</p>;
 
   // The queue holds thumbs-down items; thumbs-up needs no action but is still visible in the other tabs.

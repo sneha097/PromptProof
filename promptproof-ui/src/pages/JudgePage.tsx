@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../components/Skeleton";
 import { useState } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useCalibrations, useJudgeStatus } from "../api/queries";
@@ -40,7 +41,7 @@ export default function JudgePage() {
   const calibrations = useCalibrations();
   const [onlyDisagreements, setOnlyDisagreements] = useState(true);
 
-  if (status.isPending || calibrations.isPending) return <p className="text-sm text-muted">Loading judge status…</p>;
+  if (status.isPending || calibrations.isPending) return <PageSkeleton />;
   if (status.isError) return <p className="text-sm text-fail">{status.error.message}</p>;
   if (calibrations.isError) return <p className="text-sm text-fail">{calibrations.error.message}</p>;
 

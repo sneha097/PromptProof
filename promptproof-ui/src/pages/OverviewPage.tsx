@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/Skeleton";
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Play } from "lucide-react";
@@ -112,7 +113,7 @@ export default function OverviewPage() {
         </div>
 
         {runsQuery.isPending ? (
-          <p className="px-5 py-8 text-sm text-muted">Loading runs…</p>
+          <div className="space-y-2 p-5"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
         ) : runs.length === 0 ? (
           <div className="px-5 py-12 text-center text-sm text-muted">
             No runs yet. Start one to grade HR Assist.
